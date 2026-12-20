@@ -10,98 +10,98 @@
 <script src="/static/app.js" defer></script>
 </head>
 <body>
-<header class="ust">
-  <div class="logo"><span class="damla">💧</span> AQUA-PLAN <small data-t="alt_baslik"></small></div>
-  <div class="ust-sag">
-    <div class="dil-sec" role="group" aria-label="Dil / Language">
-      <button data-dil="tr">TR</button><button data-dil="en">EN</button>
+<header class="topbar">
+  <div class="logo"><span class="drop">💧</span> AQUA-PLAN <small data-t="alt_baslik"></small></div>
+  <span id="user-info" class="user-info"></span>
+  <div class="topbar-actions">
+    <div class="lang-switch" role="group" aria-label="Dil / Language">
+      <button data-lang="tr">TR</button><button data-lang="en">EN</button>
     </div>
-    <span id="kim" class="kim"></span>
-    <button id="cikis" class="ikincil gizli" data-t="cikis"></button>
+    <button id="logout" class="secondary hidden" data-t="cikis"></button>
   </div>
 </header>
 
-<main id="giris-ekrani" class="giris">
-  <form id="giris-formu" class="kart giris-kart">
+<main id="login-screen" class="login">
+  <form id="login-form" class="card login-card">
     <h1 data-t="giris"></h1>
-    <label><span data-t="kullanici"></span><input name="kullanici" autocomplete="username" required></label>
-    <label><span data-t="parola"></span><input name="parola" type="password" autocomplete="current-password" required></label>
+    <label><span data-t="kullanici"></span><input name="username" autocomplete="username" required></label>
+    <label><span data-t="parola"></span><input name="password" type="password" autocomplete="current-password" required></label>
     <button type="submit" data-t="giris_yap"></button>
-    <p class="hata" id="giris-hata"></p>
-    <p class="not" data-t="demo_not"></p>
+    <p class="error" id="login-error"></p>
+    <p class="note" data-t="demo_not"></p>
   </form>
 </main>
 
-<div id="uygulama" class="uygulama gizli">
+<div id="app" class="app hidden">
   <nav class="menu" id="menu">
-    <a data-sayfa="panel" data-t="panel"></a>
-    <a data-sayfa="takvim" data-t="takvim"></a>
-    <a data-sayfa="sulama" data-t="sulama"></a>
-    <a data-sayfa="rapor" data-t="rapor"></a>
-    <a data-sayfa="parseller" data-t="parseller"></a>
-    <a data-sayfa="veri" data-t="veri"></a>
+    <a data-page="dashboard" data-t="panel"></a>
+    <a data-page="schedule" data-t="takvim"></a>
+    <a data-page="irrigation" data-t="sulama"></a>
+    <a data-page="report" data-t="rapor"></a>
+    <a data-page="plots" data-t="parseller"></a>
+    <a data-page="data" data-t="veri"></a>
   </nav>
-  <main class="icerik">
-    <div class="parsel-sec" id="parsel-sec-kutu">
-      <label><span data-t="parsel_sec"></span><select id="parsel-sec"></select></label>
+  <main class="content">
+    <div class="plot-select" id="plot-select-box">
+      <label><span data-t="parsel_sec"></span><select id="plot-select"></select></label>
     </div>
 
-    <section data-bolum="panel">
+    <section data-section="dashboard">
       <div class="kpi">
-        <div class="kart"><span data-t="son_nem"></span><b id="k-son"></b><small id="k-zaman"></small></div>
-        <div class="kart"><span data-t="esik"></span><b id="k-esik"></b></div>
-        <div class="kart"><span data-t="tk"></span><b id="k-tk"></b></div>
-        <div class="kart vurgu" id="k-oneri-kart"><span data-t="oneri"></span><b id="k-oneri"></b><small id="k-oneri-not"></small></div>
+        <div class="card"><span data-t="son_nem"></span><b id="k-last"></b><small id="k-time"></small></div>
+        <div class="card"><span data-t="esik"></span><b id="k-threshold"></b></div>
+        <div class="card"><span data-t="tk"></span><b id="k-fc"></b></div>
+        <div class="card highlight" id="k-rec-card"><span data-t="oneri"></span><b id="k-rec"></b><small id="k-rec-note"></small></div>
       </div>
-      <div class="kart grafik"><canvas id="grafik"></canvas></div>
+      <div class="card chart"><canvas id="chart"></canvas></div>
     </section>
 
-    <section data-bolum="takvim">
-      <p id="takvim-ozet" class="ozet"></p>
-      <div class="kart tablo-kutu"><table id="takvim-tablo"></table></div>
+    <section data-section="schedule">
+      <p id="schedule-summary" class="summary"></p>
+      <div class="card table-wrap"><table id="schedule-table"></table></div>
     </section>
 
-    <section data-bolum="sulama">
-      <form id="sulama-formu" class="kart form-satir">
-        <label><span data-t="tarih"></span><input type="date" name="tarih" required></label>
-        <label><span data-t="sure"></span><input type="number" name="sure_dk" value="60" required></label>
-        <label><span data-t="hacim"></span><input type="number" step="0.01" name="hacim_m3" value="100" required></label>
+    <section data-section="irrigation">
+      <form id="irrigation-form" class="card form-row">
+        <label><span data-t="tarih"></span><input type="date" name="date" required></label>
+        <label><span data-t="sure"></span><input type="number" name="duration_min" value="60" required></label>
+        <label><span data-t="hacim"></span><input type="number" step="0.01" name="volume_m3" value="100" required></label>
         <button type="submit" data-t="kaydet"></button>
-        <p class="mesaj" id="sulama-mesaj"></p>
+        <p class="msg" id="irrigation-msg"></p>
       </form>
-      <div class="kart tablo-kutu"><table id="sulama-tablo"></table></div>
+      <div class="card table-wrap"><table id="irrigation-table"></table></div>
     </section>
 
-    <section data-bolum="rapor">
-      <div class="sekme" id="donem-sec"><button data-donem="hafta" data-t="hafta"></button><button data-donem="ay" data-t="ay"></button></div>
-      <div class="kart tablo-kutu"><table id="rapor-tablo"></table></div>
-      <p class="ozet"><b id="rapor-toplam"></b></p>
-      <button id="rapor-indir" class="ikincil" data-t="indir"></button>
+    <section data-section="report">
+      <div class="tabs" id="period-select"><button data-period="hafta" data-t="hafta"></button><button data-period="ay" data-t="ay"></button></div>
+      <div class="card table-wrap"><table id="report-table"></table></div>
+      <p class="summary"><b id="report-total"></b></p>
+      <button id="report-download" class="secondary" data-t="indir"></button>
     </section>
 
-    <section data-bolum="parseller">
-      <div class="kart tablo-kutu"><table id="parsel-tablo"></table></div>
-      <form id="parsel-formu" class="kart form-satir">
+    <section data-section="plots">
+      <div class="card table-wrap"><table id="plot-table"></table></div>
+      <form id="plot-form" class="card form-row">
         <h2 data-t="yeni_parsel"></h2>
-        <label><span data-t="ad"></span><input name="ad" required></label>
-        <label><span data-t="alan"></span><input type="number" step="any" name="alan_m2" value="1000" required></label>
-        <label><span data-t="urun"></span><select name="urun"></select></label>
-        <label><span data-t="toprak"></span><select name="toprak"></select></label>
-        <label><span data-t="bolge"></span><select name="bolge"></select></label>
+        <label><span data-t="ad"></span><input name="name" required></label>
+        <label><span data-t="alan"></span><input type="number" step="any" name="area_m2" value="1000" required></label>
+        <label><span data-t="urun"></span><select name="crop"></select></label>
+        <label><span data-t="toprak"></span><select name="soil"></select></label>
+        <label><span data-t="bolge"></span><select name="region"></select></label>
         <button type="submit" data-t="kaydet"></button>
-        <p class="mesaj" id="parsel-mesaj"></p>
+        <p class="msg" id="plot-msg"></p>
       </form>
     </section>
 
-    <section data-bolum="veri">
-      <form id="veri-formu" class="kart form-satir">
-        <label><span data-t="csv_yukle"></span><input type="file" name="dosya" accept=".csv" required></label>
+    <section data-section="data">
+      <form id="data-form" class="card form-row">
+        <label><span data-t="csv_yukle"></span><input type="file" name="file" accept=".csv" required></label>
         <button type="submit" data-t="ice_aktar"></button>
-        <p class="mesaj" id="veri-mesaj"></p>
+        <p class="msg" id="data-msg"></p>
       </form>
-      <div class="kart tablo-kutu"><table id="veri-hatalar"></table></div>
+      <div class="card table-wrap"><table id="data-errors"></table></div>
     </section>
-    <p class="not alt" data-t="simule_not"></p>
+    <p class="note footer-note" data-t="simule_not"></p>
   </main>
 </div>
 </body>

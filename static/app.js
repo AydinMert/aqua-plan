@@ -1,164 +1,166 @@
 "use strict";
-// AQUA-PLAN web arayüzü. Sunucudan gelen tüm metinler textContent ile yazılır.
-const S = { token: null, kullanici: null, dil: localStorage.getItem("dil") || "tr", meta: null,
-            sayfa: "panel", parsel: null, parseller: [], donem: "hafta", grafik: null };
+// AQUA-PLAN web UI. All text coming from the server is written with textContent.
+// API field names (e.g. son_nem, hacim_m3) and translation keys (data-t) come from the backend and stay as they are.
+const S = { token: null, user: null, lang: localStorage.getItem("lang") || "tr", meta: null,
+            page: "dashboard", plot: null, plots: [], period: "hafta", chart: null };
 const $ = (q) => document.querySelector(q);
 const $$ = (q) => [...document.querySelectorAll(q)];
-const T = (k) => (S.meta ? S.meta.dil[S.dil][k] : k) ?? k;
-const sayi = (x, b = 2) => Number(x).toLocaleString(S.dil === "tr" ? "tr-TR" : "en-GB", { maximumFractionDigits: b });
+const T = (k) => (S.meta ? S.meta.dil[S.lang][k] : k) ?? k;
+const locale = () => (S.lang === "tr" ? "tr-TR" : "en-GB");
+const num = (x, d = 2) => Number(x).toLocaleString(locale(), { maximumFractionDigits: d });
 
-async function api(yol, secenek = {}) {
-  const r = await fetch(yol, { ...secenek, headers: { "Content-Type": "application/json",
-    ...(S.token ? { Authorization: "Bearer " + S.token } : {}), ...(secenek.headers || {}) } });
-  const govde = r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text();
-  if (!r.ok) throw new Error(govde.hata || govde.detail?.[0]?.msg || govde.detail || r.status);
-  return govde;
+async function api(path, options = {}) {
+  const r = await fetch(path, { ...options, headers: { "Content-Type": "application/json",
+    ...(S.token ? { Authorization: "Bearer " + S.token } : {}), ...(options.headers || {}) } });
+  const body = r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(body.hata || body.detail?.[0]?.msg || body.detail || r.status);
+  return body;
 }
 
-function metinleriYaz() {
-  document.documentElement.lang = S.dil;
+function renderTexts() {
+  document.documentElement.lang = S.lang;
   $$("[data-t]").forEach((e) => (e.textContent = T(e.dataset.t)));
-  $$(".dil-sec button").forEach((b) => b.classList.toggle("aktif", b.dataset.dil === S.dil));
-  if (S.kullanici) $("#kim").textContent = `${S.kullanici.ad} · ${T("rol_" + S.kullanici.rol)}`;
+  $$(".lang-switch button").forEach((b) => b.classList.toggle("active", b.dataset.lang === S.lang));
+  if (S.user) $("#user-info").textContent = `${S.user.ad} · ${T("rol_" + S.user.rol)}`;
 }
 
-function tablo(el, basliklar, satirlar) {
+function table(el, headers, rows) {
   el.replaceChildren();
   const thead = el.createTHead().insertRow();
-  basliklar.forEach(([b, sinif]) => { const th = document.createElement("th"); th.textContent = b; if (sinif) th.className = sinif; thead.append(th); });
+  headers.forEach(([h, cls]) => { const th = document.createElement("th"); th.textContent = h; if (cls) th.className = cls; thead.append(th); });
   const tb = el.createTBody();
-  satirlar.forEach((s) => { const tr = tb.insertRow(); s.forEach((h, i) => {
-    const td = tr.insertCell(); if (basliklar[i][1]) td.className = basliklar[i][1];
-    if (h instanceof Node) td.append(h); else td.textContent = h; }); });
+  rows.forEach((row) => { const tr = tb.insertRow(); row.forEach((cell, i) => {
+    const td = tr.insertCell(); if (headers[i][1]) td.className = headers[i][1];
+    if (cell instanceof Node) td.append(cell); else td.textContent = cell; }); });
 }
 
-function rozet(metin, sinif) { const s = document.createElement("span"); s.className = "rozet " + (sinif || ""); s.textContent = metin; return s; }
+function badge(text, cls) { const s = document.createElement("span"); s.className = "badge " + (cls || ""); s.textContent = text; return s; }
 
-function mesaj(el, metin, ok) { el.textContent = metin; el.className = "mesaj " + (ok ? "ok" : "hata"); }
+function showMsg(el, text, ok) { el.textContent = text; el.className = "msg " + (ok ? "ok" : "error"); }
 
-// ---------- Sayfalar ----------
-const SAYFA = {
-  async panel() {
-    const d = await api(`/api/parseller/${S.parsel}/panel`);
-    $("#k-son").textContent = d.son_nem == null ? "-" : sayi(d.son_nem, 1) + " %";
-    $("#k-zaman").textContent = d.son_zaman ? d.son_zaman.replace("T", " ") : "";
-    $("#k-esik").textContent = sayi(d.esik, 1) + " %";
-    $("#k-tk").textContent = sayi(d.tk, 1) + " %";
-    $("#k-oneri").textContent = sayi(d.oneri_m3, 0) + " m³";
-    $("#k-oneri-not").textContent = d.oneri_m3 > 0 ? T("sula") : T("sulama_gerekmez");
-    $("#k-oneri-kart").classList.toggle("sula", d.oneri_m3 > 0);
-    const nem = d.nem.map((n) => ({ x: Date.parse(n.zaman), y: n.nem_yuzde }));
-    const sul = d.sulama.map((s) => ({ x: Date.parse(s.tarih + "T07:00"), y: s.hacim_m3 }));
-    const uc = nem.length ? [nem[0].x, nem[nem.length - 1].x] : [0, 1];
-    const fmt = new Intl.DateTimeFormat(S.dil === "tr" ? "tr-TR" : "en-GB", { day: "2-digit", month: "short" });
-    S.grafik?.destroy();
-    S.grafik = new Chart($("#grafik"), {
+// ---------- Pages ----------
+const PAGES = {
+  async dashboard() {
+    const d = await api(`/api/parseller/${S.plot}/panel`);
+    $("#k-last").textContent = d.son_nem == null ? "-" : num(d.son_nem, 1) + " %";
+    $("#k-time").textContent = d.son_zaman ? d.son_zaman.replace("T", " ") : "";
+    $("#k-threshold").textContent = num(d.esik, 1) + " %";
+    $("#k-fc").textContent = num(d.tk, 1) + " %";
+    $("#k-rec").textContent = num(d.oneri_m3, 0) + " m³";
+    $("#k-rec-note").textContent = d.oneri_m3 > 0 ? T("sula") : T("sulama_gerekmez");
+    $("#k-rec-card").classList.toggle("irrigate", d.oneri_m3 > 0);
+    const moisture = d.nem.map((n) => ({ x: Date.parse(n.zaman), y: n.nem_yuzde }));
+    const irrigations = d.sulama.map((s) => ({ x: Date.parse(s.tarih + "T07:00"), y: s.hacim_m3 }));
+    const range = moisture.length ? [moisture[0].x, moisture[moisture.length - 1].x] : [0, 1];
+    const fmt = new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "short" });
+    S.chart?.destroy();
+    S.chart = new Chart($("#chart"), {
       data: { datasets: [
-        { type: "line", label: T("nem"), data: nem, yAxisID: "yNem", borderColor: "#0f6e5a", borderWidth: 1.5, pointRadius: 0 },
-        { type: "line", label: T("esik"), data: uc.map((x) => ({ x, y: d.esik })), yAxisID: "yNem", borderColor: "#c2410c", borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0 },
-        { type: "bar", label: T("hacim"), data: sul, yAxisID: "yHacim", backgroundColor: "rgba(30,115,190,.6)", barThickness: 8 },
+        { type: "line", label: T("nem"), data: moisture, yAxisID: "yMoisture", borderColor: "#0f6e5a", borderWidth: 1.5, pointRadius: 0 },
+        { type: "line", label: T("esik"), data: range.map((x) => ({ x, y: d.esik })), yAxisID: "yMoisture", borderColor: "#c2410c", borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0 },
+        { type: "bar", label: T("hacim"), data: irrigations, yAxisID: "yVolume", backgroundColor: "rgba(30,115,190,.6)", barThickness: 8 },
       ] },
       options: { maintainAspectRatio: false, animation: false, parsing: false, interaction: { mode: "nearest", intersect: false },
-        scales: { x: { type: "linear", offset: false, min: uc[0], max: uc[1], ticks: { callback: (v) => fmt.format(v), maxTicksLimit: 8 } },
-                  yNem: { position: "left", title: { display: true, text: T("nem") }, beginAtZero: true },
-                  yHacim: { position: "right", title: { display: true, text: T("hacim") }, beginAtZero: true, grid: { drawOnChartArea: false } } },
-        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { title: (i) => new Date(i[0].parsed.x).toLocaleString(S.dil) } } } },
+        scales: { x: { type: "linear", offset: false, min: range[0], max: range[1], ticks: { callback: (v) => fmt.format(v), maxTicksLimit: 8 } },
+                  yMoisture: { position: "left", title: { display: true, text: T("nem") }, beginAtZero: true },
+                  yVolume: { position: "right", title: { display: true, text: T("hacim") }, beginAtZero: true, grid: { drawOnChartArea: false } } },
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { title: (i) => new Date(i[0].parsed.x).toLocaleString(S.lang) } } } },
     });
   },
-  async takvim() {
-    const d = await api(`/api/parseller/${S.parsel}/takvim`);
-    $("#takvim-ozet").textContent = `${T("son_nem")}: ${sayi(d.son_nem, 1)} % · ${T("esik")}: ${sayi(d.esik, 1)} % · ${T("tk")}: ${sayi(d.tk, 1)} %`;
-    tablo($("#takvim-tablo"), [[T("tarih")], [T("beklenen_nem"), "sayi"], [T("durum")], [T("onerilen"), "sayi"]],
-      d.gunler.map((g) => [g.tarih, sayi(g.beklenen_nem), g.sulama ? rozet(T("sula"), "sula") : rozet(T("sulama_gerekmez")), sayi(g.onerilen_hacim_m3)]));
+  async schedule() {
+    const d = await api(`/api/parseller/${S.plot}/takvim`);
+    $("#schedule-summary").textContent = `${T("son_nem")}: ${num(d.son_nem, 1)} % · ${T("esik")}: ${num(d.esik, 1)} % · ${T("tk")}: ${num(d.tk, 1)} %`;
+    table($("#schedule-table"), [[T("tarih"), "nowrap"], [T("beklenen_nem"), "num"], [T("durum")], [T("onerilen"), "num"]],
+      d.gunler.map((g) => [g.tarih, num(g.beklenen_nem), g.sulama ? badge(T("sula"), "irrigate") : badge(T("sulama_gerekmez")), num(g.onerilen_hacim_m3)]));
   },
-  async sulama() {
-    const f = $("#sulama-formu"); if (!f.tarih.value) f.tarih.value = new Date().toISOString().slice(0, 10);
-    const d = await api(`/api/parseller/${S.parsel}/sulama`);
-    tablo($("#sulama-tablo"), [[T("tarih")], [T("sure"), "sayi"], [T("hacim"), "sayi"]],
-      d.slice().reverse().map((s) => [s.tarih, sayi(s.sure_dk, 0), sayi(s.hacim_m3)]));
+  async irrigation() {
+    const f = $("#irrigation-form"); if (!f.date.value) f.date.value = new Date().toISOString().slice(0, 10);
+    const d = await api(`/api/parseller/${S.plot}/sulama`);
+    table($("#irrigation-table"), [[T("tarih"), "nowrap"], [T("sure"), "num"], [T("hacim"), "num"]],
+      d.slice().reverse().map((s) => [s.tarih, num(s.sure_dk, 0), num(s.hacim_m3)]));
   },
-  async rapor() {
-    $$("#donem-sec button").forEach((b) => b.classList.toggle("aktif", b.dataset.donem === S.donem));
-    const d = await api(`/api/parseller/${S.parsel}/rapor?donem=${S.donem}`);
-    tablo($("#rapor-tablo"), [[T("donem")], [T("sulama_sayisi"), "sayi"], [T("hacim"), "sayi"]],
-      d.satirlar.map((s) => [s.donem, s.sulama_sayisi, sayi(s.toplam_hacim_m3)]));
-    $("#rapor-toplam").textContent = `${T("toplam")}: ${sayi(d.toplam_m3)} m³`;
+  async report() {
+    $$("#period-select button").forEach((b) => b.classList.toggle("active", b.dataset.period === S.period));
+    const d = await api(`/api/parseller/${S.plot}/rapor?donem=${S.period}`);
+    table($("#report-table"), [[T("donem"), "nowrap"], [T("sulama_sayisi"), "num"], [T("hacim"), "num"]],
+      d.satirlar.map((s) => [s.donem, s.sulama_sayisi, num(s.toplam_hacim_m3)]));
+    $("#report-total").textContent = `${T("toplam")}: ${num(d.toplam_m3)} m³`;
   },
-  async parseller() {
-    tablo($("#parsel-tablo"), [[T("ad")], [T("alan"), "sayi"], [T("urun")], [T("toprak")], [T("bolge")]],
-      S.parseller.map((p) => [p.ad, sayi(p.alan_m2, 0), p.urun, p.toprak_tipi, p.bolge_kodu]));
-    $("#parsel-formu").classList.toggle("gizli", S.kullanici.rol === "danisman");
+  async plots() {
+    table($("#plot-table"), [[T("ad")], [T("alan"), "num"], [T("urun")], [T("toprak")], [T("bolge")]],
+      S.plots.map((p) => [p.ad, num(p.alan_m2, 0), p.urun, p.toprak_tipi, p.bolge_kodu]));
+    $("#plot-form").classList.toggle("hidden", S.user.rol === "danisman");
   },
-  async veri() {},
+  async data() {},
 };
 
-async function goster(sayfa) {
-  S.sayfa = sayfa;
-  $$(".menu a").forEach((a) => a.classList.toggle("aktif", a.dataset.sayfa === sayfa));
-  $$("section").forEach((s) => s.classList.toggle("gizli", s.dataset.bolum !== sayfa));
-  $("#parsel-sec-kutu").classList.toggle("gizli", ["parseller", "veri"].includes(sayfa));
-  try { await SAYFA[sayfa](); } catch (e) { alertYerine(e); }
+async function showPage(page) {
+  S.page = page;
+  $$(".menu a").forEach((a) => a.classList.toggle("active", a.dataset.page === page));
+  $$("section").forEach((s) => s.classList.toggle("hidden", s.dataset.section !== page));
+  $("#plot-select-box").classList.toggle("hidden", ["plots", "data"].includes(page));
+  try { await PAGES[page](); } catch (e) { showError(e); }
 }
-function alertYerine(e) { console.error(e); const m = $(`section[data-bolum="${S.sayfa}"] .mesaj`) || $("#takvim-ozet"); if (m) mesaj(m, String(e.message || e), false); }
+function showError(e) { console.error(e); const m = $(`section[data-section="${S.page}"] .msg`) || $("#schedule-summary"); if (m) showMsg(m, String(e.message || e), false); }
 
-async function parselleriYukle() {
-  S.parseller = await api("/api/parseller");
-  const sec = $("#parsel-sec"); sec.replaceChildren(...S.parseller.map((p) => new Option(p.ad, p.id)));
-  if (!S.parseller.some((p) => p.id === S.parsel)) S.parsel = S.parseller[0]?.id ?? null;
-  sec.value = S.parsel ?? "";
-}
-
-async function girisYapildi(cevap) {
-  S.token = cevap.token; S.kullanici = cevap.kullanici; sessionStorage.setItem("oturum", JSON.stringify(cevap));
-  $("#giris-ekrani").classList.add("gizli"); $("#uygulama").classList.remove("gizli"); $("#cikis").classList.remove("gizli");
-  metinleriYaz(); await parselleriYukle(); await goster(S.sayfa);
+async function loadPlots() {
+  S.plots = await api("/api/parseller");
+  const sel = $("#plot-select"); sel.replaceChildren(...S.plots.map((p) => new Option(p.ad, p.id)));
+  if (!S.plots.some((p) => p.id === S.plot)) S.plot = S.plots[0]?.id ?? null;
+  sel.value = S.plot ?? "";
 }
 
-// ---------- Olaylar ----------
-async function basla() {
+async function onLogin(res) {
+  S.token = res.token; S.user = res.kullanici; sessionStorage.setItem("session", JSON.stringify(res));
+  $("#login-screen").classList.add("hidden"); $("#app").classList.remove("hidden"); $("#logout").classList.remove("hidden");
+  renderTexts(); await loadPlots(); await showPage(S.page);
+}
+
+// ---------- Events ----------
+async function init() {
   S.meta = await api("/api/meta");
-  for (const [ad, liste] of [["urun", S.meta.urun], ["toprak", S.meta.toprak], ["bolge", S.meta.bolge]])
-    $(`#parsel-formu [name=${ad}]`).replaceChildren(...liste.map((x) => new Option(x, x)));
-  metinleriYaz();
+  for (const [field, list] of [["crop", S.meta.urun], ["soil", S.meta.toprak], ["region", S.meta.bolge]])
+    $(`#plot-form [name=${field}]`).replaceChildren(...list.map((x) => new Option(x, x)));
+  renderTexts();
 
-  $$(".dil-sec button").forEach((b) => b.addEventListener("click", () => {
-    S.dil = b.dataset.dil; localStorage.setItem("dil", S.dil); metinleriYaz(); if (S.token) goster(S.sayfa); }));
-  $$(".menu a").forEach((a) => a.addEventListener("click", () => goster(a.dataset.sayfa)));
-  $("#parsel-sec").addEventListener("change", (e) => { S.parsel = Number(e.target.value); goster(S.sayfa); });
-  $$("#donem-sec button").forEach((b) => b.addEventListener("click", () => { S.donem = b.dataset.donem; goster("rapor"); }));
-  $("#cikis").addEventListener("click", () => { sessionStorage.removeItem("oturum"); location.reload(); });
+  $$(".lang-switch button").forEach((b) => b.addEventListener("click", () => {
+    S.lang = b.dataset.lang; localStorage.setItem("lang", S.lang); renderTexts(); if (S.token) showPage(S.page); }));
+  $$(".menu a").forEach((a) => a.addEventListener("click", () => showPage(a.dataset.page)));
+  $("#plot-select").addEventListener("change", (e) => { S.plot = Number(e.target.value); showPage(S.page); });
+  $$("#period-select button").forEach((b) => b.addEventListener("click", () => { S.period = b.dataset.period; showPage("report"); }));
+  $("#logout").addEventListener("click", () => { sessionStorage.removeItem("session"); location.reload(); });
 
-  $("#giris-formu").addEventListener("submit", async (e) => {
+  $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault(); const f = e.target;
-    try { await girisYapildi(await api("/api/giris", { method: "POST", body: JSON.stringify({ kullanici: f.kullanici.value, parola: f.parola.value }) })); }
-    catch { $("#giris-hata").textContent = T("hatali_giris"); }
+    try { await onLogin(await api("/api/giris", { method: "POST", body: JSON.stringify({ kullanici: f.username.value, parola: f.password.value }) })); }
+    catch { $("#login-error").textContent = T("hatali_giris"); }
   });
-  $("#sulama-formu").addEventListener("submit", async (e) => {
+  $("#irrigation-form").addEventListener("submit", async (e) => {
     e.preventDefault(); const f = e.target;
-    try { await api(`/api/parseller/${S.parsel}/sulama`, { method: "POST", body: JSON.stringify({ tarih: f.tarih.value, sure_dk: Number(f.sure_dk.value), hacim_m3: Number(f.hacim_m3.value) }) });
-          mesaj($("#sulama-mesaj"), T("kaydedildi"), true); SAYFA.sulama(); }
-    catch (err) { mesaj($("#sulama-mesaj"), err.message, false); }
+    try { await api(`/api/parseller/${S.plot}/sulama`, { method: "POST", body: JSON.stringify({ tarih: f.date.value, sure_dk: Number(f.duration_min.value), hacim_m3: Number(f.volume_m3.value) }) });
+          showMsg($("#irrigation-msg"), T("kaydedildi"), true); PAGES.irrigation(); }
+    catch (err) { showMsg($("#irrigation-msg"), err.message, false); }
   });
-  $("#parsel-formu").addEventListener("submit", async (e) => {
+  $("#plot-form").addEventListener("submit", async (e) => {
     e.preventDefault(); const f = e.target;
-    try { await api("/api/parseller", { method: "POST", body: JSON.stringify({ ad: f.ad.value, alan_m2: Number(f.alan_m2.value), urun: f.urun.value, toprak: f.toprak.value, bolge: f.bolge.value }) });
-          mesaj($("#parsel-mesaj"), T("kaydedildi"), true); f.ad.value = ""; await parselleriYukle(); SAYFA.parseller(); }
-    catch (err) { mesaj($("#parsel-mesaj"), err.message, false); }
+    try { await api("/api/parseller", { method: "POST", body: JSON.stringify({ ad: f.elements.name.value, alan_m2: Number(f.area_m2.value), urun: f.crop.value, toprak: f.soil.value, bolge: f.region.value }) });
+          showMsg($("#plot-msg"), T("kaydedildi"), true); f.elements.name.value = ""; await loadPlots(); PAGES.plots(); }
+    catch (err) { showMsg($("#plot-msg"), err.message, false); }
   });
-  $("#veri-formu").addEventListener("submit", async (e) => {
-    e.preventDefault(); const dosya = e.target.dosya.files[0]; if (!dosya) return;
-    try { const d = await api("/api/nem/ice-aktar", { method: "POST", body: JSON.stringify({ csv: await dosya.text() }) });
-          mesaj($("#veri-mesaj"), `${d.eklenen} ${T("eklendi")} · ${d.hatalar.length} ${T("hatali_satir")}`, d.hatalar.length === 0);
-          tablo($("#veri-hatalar"), [[T("satir"), "sayi"], [T("neden")]], d.hatalar.map((h) => [h.satir, h.neden])); }
-    catch (err) { mesaj($("#veri-mesaj"), err.message, false); }
+  $("#data-form").addEventListener("submit", async (e) => {
+    e.preventDefault(); const file = e.target.elements.file.files[0]; if (!file) return;
+    try { const d = await api("/api/nem/ice-aktar", { method: "POST", body: JSON.stringify({ csv: await file.text() }) });
+          showMsg($("#data-msg"), `${d.eklenen} ${T("eklendi")} · ${d.hatalar.length} ${T("hatali_satir")}`, d.hatalar.length === 0);
+          table($("#data-errors"), [[T("satir"), "num"], [T("neden")]], d.hatalar.map((h) => [h.satir, h.neden])); }
+    catch (err) { showMsg($("#data-msg"), err.message, false); }
   });
-  $("#rapor-indir").addEventListener("click", async () => {
-    const r = await fetch(`/api/parseller/${S.parsel}/rapor.csv?donem=${S.donem}`, { headers: { Authorization: "Bearer " + S.token } });
+  $("#report-download").addEventListener("click", async () => {
+    const r = await fetch(`/api/parseller/${S.plot}/rapor.csv?donem=${S.period}`, { headers: { Authorization: "Bearer " + S.token } });
     const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob());
     a.download = (r.headers.get("content-disposition") || "").split('filename="')[1]?.replace('"', "") || "rapor.csv"; a.click();
   });
 
-  const kayit = sessionStorage.getItem("oturum");
-  if (kayit) { try { S.token = JSON.parse(kayit).token; await api("/api/parseller"); await girisYapildi(JSON.parse(kayit)); return; } catch { sessionStorage.removeItem("oturum"); S.token = null; } }
+  const saved = sessionStorage.getItem("session");
+  if (saved) { try { S.token = JSON.parse(saved).token; await api("/api/parseller"); await onLogin(JSON.parse(saved)); return; } catch { sessionStorage.removeItem("session"); S.token = null; } }
 }
-document.addEventListener("DOMContentLoaded", basla);
+document.addEventListener("DOMContentLoaded", init);
