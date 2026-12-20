@@ -15,7 +15,9 @@ METIN = {
         "hafta": "Haftalık", "ay": "Aylık", "indir": "CSV indir", "toplam": "Toplam",
         "parsel_yok": "Görebileceğiniz parsel yok.", "yetki_yok": "Bu işlem için yetkiniz yok.",
         "demo_not": "Demo kullanıcıları: ahmet, ayse, carmen, jose, danisman_tr, danisman_es, yonetici · parola: demo123",
-        "rol": "Rol", "rol_uretici": "Üretici", "rol_danisman": "Tarım danışmanı", "rol_yonetici": "Yönetici", "beklenen_nem": "Beklenen nem (%)", "onerilen": "Önerilen hacim (m³)",
+        "durum": "Durum", "alt_baslik": "Sulama Takvimi ve Gösterge Paneli", "ice_aktar": "İçe aktar", "satir": "Satır", "neden": "Neden",
+        "son_olcum": "Son ölçüm", "gun": "gün", "sulama_sayisi": "Sulama sayısı", "donem": "Dönem",
+        "simule_not": "Pilotlar ve kullanıcılar kurgusaldır, nem verisi simülasyondur.", "rol": "Rol", "rol_uretici": "Üretici", "rol_danisman": "Tarım danışmanı", "rol_yonetici": "Yönetici", "beklenen_nem": "Beklenen nem (%)", "onerilen": "Önerilen hacim (m³)",
     },
     "en": {
         "baslik": "AQUA-PLAN · Irrigation Schedule and Dashboard",
@@ -32,7 +34,9 @@ METIN = {
         "hafta": "Weekly", "ay": "Monthly", "indir": "Download CSV", "toplam": "Total",
         "parsel_yok": "No plots visible to you.", "yetki_yok": "You are not allowed to do this.",
         "demo_not": "Demo users: ahmet, ayse, carmen, jose, danisman_tr, danisman_es, yonetici · password: demo123",
-        "rol": "Role", "rol_uretici": "Grower", "rol_danisman": "Agronomist", "rol_yonetici": "Admin", "beklenen_nem": "Expected moisture (%)", "onerilen": "Suggested volume (m³)",
+        "durum": "Status", "alt_baslik": "Irrigation Schedule and Dashboard", "ice_aktar": "Import", "satir": "Row", "neden": "Reason",
+        "son_olcum": "Last reading", "gun": "days", "sulama_sayisi": "Irrigations", "donem": "Period",
+        "simule_not": "Pilots and users are fictional; moisture data is simulated.", "rol": "Role", "rol_uretici": "Grower", "rol_danisman": "Agronomist", "rol_yonetici": "Admin", "beklenen_nem": "Expected moisture (%)", "onerilen": "Suggested volume (m³)",
     },
 }
 assert METIN["tr"].keys() == METIN["en"].keys()

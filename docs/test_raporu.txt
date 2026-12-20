@@ -6,7 +6,9 @@ tests/test_kabul.py::test_tv05_rapor_toplami[hafta] PASSED
 tests/test_kabul.py::test_tv05_rapor_toplami[ay] PASSED
 tests/test_kabul.py::test_tv06_gecersiz_girdi PASSED
 tests/test_kabul.py::test_tv07_rol_siniri PASSED
+tests/test_kabul.py::test_tv07_api_403 PASSED
+tests/test_kabul.py::test_tv06_api_422 PASSED
 tests/test_kabul.py::test_tv08_panel_suresi PASSED
-  TV-08 ortalama açılış: 0.293 sn · ölçümler: [0.772, 0.18, 0.173, 0.176, 0.167]
+  TV-08 ortalama açılış (3 parsel × 30 gün): 0.020 sn · ölçümler: [0.024, 0.018, 0.019, 0.019, 0.019]
 tests/test_kabul.py::test_tv10_dil_degisimi PASSED
-============================== 10 passed in 2.08s ==============================
+============================== 12 passed in 0.65s ==============================

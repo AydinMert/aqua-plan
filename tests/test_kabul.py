@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
+from fastapi.testclient import TestClient
 
 from aquaplan import db
 from aquaplan.hesap import sulama_hacmi, takvim
@@ -116,34 +116,64 @@ def test_tv07_rol_siniri(con):
         db.sulamalar(con, ayse, db.parsel_id(con, "Konya-1 Buğday"))
 
 
-def _giris(at, uid="ahmet"):
-    at.run()
-    at.text_input(key="uid").input(uid)
-    at.text_input(key="pw").input(db.DEMO_PAROLA)
-    at.button[0].click().run()
-    return at
+@pytest.fixture
+def istemci():
+    import api
+    api.con = db.ornek_veriyle_kur()       # her test temiz örnek veriyle başlar
+    return TestClient(api.app)
 
 
-# TV-08 · KG-01: panel açılış süresi, 5 ölçüm ortalaması ≤ 2 sn
-def test_tv08_panel_suresi():
+def token(istemci, uid):
+    r = istemci.post("/api/giris", json={"kullanici": uid, "parola": db.DEMO_PAROLA})
+    assert r.status_code == 200
+    return {"Authorization": "Bearer " + r.json()["token"]}
+
+
+# TV-07 (API) · FG-08: HTTP düzeyinde 403 ve girişsiz erişimde 401
+def test_tv07_api_403(istemci):
+    h = token(istemci, "danisman_es")
+    limon = db.parsel_id(__import__("api").con, "Murcia-3 Limon")
+    assert istemci.get(f"/api/parseller/{limon}/panel", headers=h).status_code == 403
+    assert istemci.get(f"/api/parseller/{limon}/panel").status_code == 401
+    r = istemci.post("/api/parseller", headers=h, json={"ad": "X", "alan_m2": 1, "urun": "marul",
+                                                       "toprak": "kumlu", "bolge": "ES-MUR"})
+    assert r.status_code == 403
+
+
+# TV-06 (API) · geçersiz girdi HTTP 422 döner
+def test_tv06_api_422(istemci):
+    h = token(istemci, "ahmet")
+    r = istemci.post("/api/parseller/1/sulama", headers=h, json={"tarih": "2026-06-10", "sure_dk": 30, "hacim_m3": -5})
+    assert r.status_code == 422 and "negatif" in r.json()["hata"]
+    r = istemci.post("/api/parseller", headers=h, json={"ad": "Y", "alan_m2": 0, "urun": "buğday",
+                                                       "toprak": "tınlı", "bolge": "TR-KON"})
+    assert r.status_code == 422
+
+
+# TV-08 · KG-01: panel açılışı (sayfa + panel verisi), 5 ölçüm ortalaması ≤ 2 sn
+def test_tv08_panel_suresi(istemci):
+    h = token(istemci, "yonetici")
     sureler = []
     for _ in range(5):
-        at = AppTest.from_file(str(KOK / "app.py"), default_timeout=30)
         t0 = time.perf_counter()
-        _giris(at)
+        assert istemci.get("/").status_code == 200
+        for pid in (1, 2, 3):
+            r = istemci.get(f"/api/parseller/{pid}/panel", headers=h)
+            assert r.status_code == 200 and len(r.json()["nem"]) == 30 * 24
         sureler.append(time.perf_counter() - t0)
-        assert not at.exception and len(at.metric) == 4
     ort = sum(sureler) / len(sureler)
-    print(f"TV-08 ortalama açılış: {ort:.3f} sn · ölçümler: {[round(s, 3) for s in sureler]}")
+    print(f"TV-08 ortalama açılış (3 parsel × 30 gün): {ort:.3f} sn · ölçümler: {[round(s, 3) for s in sureler]}")
     assert ort <= 2.0
 
 
-# TV-10 · KG-03: dil değişince menü metinleri değişir
-def test_tv10_dil_degisimi():
-    at = _giris(AppTest.from_file(str(KOK / "app.py"), default_timeout=30))
-    tr = list(at.sidebar.radio(key="sayfa").options)
-    at.sidebar.radio(key="dil").set_value("en").run()
-    en = list(at.sidebar.radio(key="sayfa").options)
-    assert tr[0] == "Panel" and en[0] == "Dashboard"
-    assert all(a != b for a, b in zip(tr, en) if a != "Panel")
-    assert at.caption[0].value.endswith("Dashboard")
+# TV-10 · KG-03: dil değişince menü ve etiket metinleri değişir
+def test_tv10_dil_degisimi(istemci):
+    dil = istemci.get("/api/meta").json()["dil"]
+    assert dil["tr"].keys() == dil["en"].keys()
+    menu = ["panel", "takvim", "sulama", "rapor", "parseller", "veri"]
+    assert [dil["en"][m] for m in menu][0] == "Dashboard"
+    farkli = [k for k in dil["tr"] if dil["tr"][k] != dil["en"][k]]
+    assert set(menu) - {"panel"} <= set(farkli)
+    sayfa = (KOK / "static" / "index.html").read_text(encoding="utf-8")
+    import re
+    assert set(re.findall(r'data-t="(\w+)"', sayfa)) <= dil["tr"].keys()   # sayfadaki her metin sözlükte var

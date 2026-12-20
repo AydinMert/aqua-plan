@@ -14,7 +14,7 @@ Gereksinim: Python 3.10+
 git clone <depo-adresi>
 cd aqua-plan
 pip install -r requirements.txt
-streamlit run app.py          # http://localhost:8501
+uvicorn api:app --reload      # http://localhost:8000  ·  API belgesi: http://localhost:8000/docs
 ```
 
 **Demo kullanıcıları** (parola hepsi için `demo123`):
@@ -41,6 +41,8 @@ streamlit run app.py          # http://localhost:8501
 | Rol bazlı erişim (üretici / danışman / yönetici) | FG-08 |
 | Mobil görünüm (≤ 400 px), TR / EN dil seçimi | KG-02, KG-03 |
 
+Tüm işlemler REST API üzerinden yapılır; etkileşimli API belgesi `/docs` adresindedir.
+
 ## Hesap yöntemi (FAO-56 sadeleştirilmiş)
 ```
 hacim (m³) = (tarla kapasitesi − ölçülen nem) / 100 × kök derinliği (m) × alan (m²) / sulama verimi
@@ -66,18 +68,31 @@ pytest -v
 | TV-03 | 6 parselde hacim, referansa göre ≤ ±%5; nem = eşik | Sınır durumu |
 | TV-04 | 7 günlük takvim, eşik altı her güne öneri | Başarılı akış |
 | TV-05 | Rapor toplamı = kayıt toplamı (haftalık, aylık) | Başarılı akış |
-| TV-06 | Negatif hacim, gelecek tarih reddedilir | Geçersiz girdi |
-| TV-07 | Danışman atanmadığı parselde 403 | Rol sınırı |
-| TV-08 | Panel açılışı, 5 ölçüm ortalaması ≤ 2 sn | Performans |
+| TV-06 | Negatif hacim, gelecek tarih reddedilir (API: HTTP 422) | Geçersiz girdi |
+| TV-07 | Danışman atanmadığı parselde HTTP 403, girişsiz 401 | Rol sınırı |
+| TV-08 | Sayfa + 3 parsel × 30 gün panel verisi, 5 ölçüm ortalaması ≤ 2 sn | Performans |
 | TV-09 | 390 px mobil ekranda yatay kaydırma yok | Elle / ekran görüntüsü |
-| TV-10 | Dil değişince menü metinleri değişir | Başarılı akış |
+| TV-10 | Dil değişince menü ve etiket metinleri değişir | Başarılı akış |
 
 Son çalıştırma çıktısı: `docs/test_raporu.txt` · Ekran görüntüleri: `docs/ekran/`
 
 ## Mimari
-Streamlit arayüzü (`app.py`) → iş kuralları ve rol kontrolü (`aquaplan/db.py`) → hesap motoru
-(`aquaplan/hesap.py`) → SQLite. Sensör ve hava durumu servisleri simülasyonla taklit edilir
-(`aquaplan/simulasyon.py`). Parolalar özetlenerek (SHA-256) saklanır.
+```
+Tarayıcı (static/: HTML + CSS + JS, Chart.js)
+   │  REST/JSON (Bearer token)
+   ▼
+FastAPI (api.py) ── giriş, rol kontrolü (401/403), girdi doğrulama (422)
+   │
+   ├─ aquaplan/db.py         iş kuralları, SQLite (ER diyagramındaki 6 tablo)
+   ├─ aquaplan/hesap.py      hacim hesabı + 7 günlük takvim
+   └─ aquaplan/simulasyon.py sensör verisi simülatörü (taklit bileşen)
+```
+Veritabanı bellek içi SQLite'tır; sunucu yeniden başlayınca örnek veriye döner (demo için bilinçli tercih).
+Parolalar özetlenerek (SHA-256) saklanır. Chart.js (MIT) `static/` içinde yerel olarak gelir.
+
+## Canlı demo (Render)
+Depodaki `render.yaml` ile [Render](https://render.com) üzerinde ücretsiz yayınlanır:
+New → Blueprint → bu depo → Apply. Ücretsiz planda uygulama 15 dk boşta kalınca uyur, ilk açılış ~1 dk sürebilir.
 
 ## Lisans
 MIT · © 2026 Mert Aydın
