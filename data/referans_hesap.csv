@@ -1,0 +1,8 @@
+parsel,nem_yuzde,referans_hacim_m3,elle_hesap
+Konya-1 Buğday,18.0,3200.00,(28-18)/100 x 1.2 m x 20000 m2 / 0.75
+Konya-2 Pancar,27.0,1980.00,(38-27)/100 x 0.9 m x 15000 m2 / 0.75
+Konya-3 Mısır,19.0,1440.00,(28-19)/100 x 1.0 m x 12000 m2 / 0.75
+Murcia-1 Marul,11.0,88.89,(15-11)/100 x 0.4 m x 5000 m2 / 0.90
+Murcia-2 Kavun,20.0,711.11,(28-20)/100 x 1.0 m x 8000 m2 / 0.90
+Murcia-3 Limon,29.0,1100.00,(38-29)/100 x 1.1 m x 10000 m2 / 0.90
+Konya-1 Buğday,19.75,0.00,sınır durumu: nem = eşik (19.75) -> sulama gerekmez

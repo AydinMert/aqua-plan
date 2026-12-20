@@ -1,0 +1,38 @@
+"""KG-03: TR / EN arayüz metinleri."""
+METIN = {
+    "tr": {
+        "baslik": "AQUA-PLAN · Sulama Takvimi ve Gösterge Paneli",
+        "giris": "Giriş", "kullanici": "Kullanıcı", "parola": "Parola", "giris_yap": "Giriş yap",
+        "hatali_giris": "Kullanıcı adı veya parola hatalı.", "cikis": "Çıkış", "dil": "Dil",
+        "menu": "Menü", "panel": "Panel", "parseller": "Parseller", "veri": "Nem verisi içe aktar",
+        "sulama": "Sulama kaydı", "takvim": "Sulama takvimi", "rapor": "Tüketim raporu",
+        "parsel_sec": "Parsel", "nem": "Toprak nemi (%)", "hacim": "Sulama hacmi (m³)",
+        "esik": "Eşik", "tk": "Tarla kapasitesi", "son_nem": "Son nem", "oneri": "Bugünkü öneri",
+        "sula": "Sula", "sulama_gerekmez": "Sulama gerekmez", "yeni_parsel": "Yeni parsel",
+        "ad": "Ad", "alan": "Alan (m²)", "urun": "Ürün", "toprak": "Toprak tipi", "bolge": "Bölge",
+        "kaydet": "Kaydet", "kaydedildi": "Kaydedildi.", "csv_yukle": "CSV dosyası (parsel, zaman, nem_yuzde)",
+        "eklendi": "satır eklendi", "hatali_satir": "hatalı satır", "tarih": "Tarih", "sure": "Süre (dk)",
+        "hafta": "Haftalık", "ay": "Aylık", "indir": "CSV indir", "toplam": "Toplam",
+        "parsel_yok": "Görebileceğiniz parsel yok.", "yetki_yok": "Bu işlem için yetkiniz yok.",
+        "demo_not": "Demo kullanıcıları: ahmet, ayse, carmen, jose, danisman_tr, danisman_es, yonetici · parola: demo123",
+        "rol": "Rol", "rol_uretici": "Üretici", "rol_danisman": "Tarım danışmanı", "rol_yonetici": "Yönetici", "beklenen_nem": "Beklenen nem (%)", "onerilen": "Önerilen hacim (m³)",
+    },
+    "en": {
+        "baslik": "AQUA-PLAN · Irrigation Schedule and Dashboard",
+        "giris": "Sign in", "kullanici": "User", "parola": "Password", "giris_yap": "Sign in",
+        "hatali_giris": "Wrong user name or password.", "cikis": "Sign out", "dil": "Language",
+        "menu": "Menu", "panel": "Dashboard", "parseller": "Plots", "veri": "Import moisture data",
+        "sulama": "Irrigation log", "takvim": "Irrigation schedule", "rapor": "Consumption report",
+        "parsel_sec": "Plot", "nem": "Soil moisture (%)", "hacim": "Irrigation volume (m³)",
+        "esik": "Threshold", "tk": "Field capacity", "son_nem": "Latest moisture", "oneri": "Today's advice",
+        "sula": "Irrigate", "sulama_gerekmez": "No irrigation needed", "yeni_parsel": "New plot",
+        "ad": "Name", "alan": "Area (m²)", "urun": "Crop", "toprak": "Soil type", "bolge": "Region",
+        "kaydet": "Save", "kaydedildi": "Saved.", "csv_yukle": "CSV file (parsel, zaman, nem_yuzde)",
+        "eklendi": "rows added", "hatali_satir": "invalid rows", "tarih": "Date", "sure": "Duration (min)",
+        "hafta": "Weekly", "ay": "Monthly", "indir": "Download CSV", "toplam": "Total",
+        "parsel_yok": "No plots visible to you.", "yetki_yok": "You are not allowed to do this.",
+        "demo_not": "Demo users: ahmet, ayse, carmen, jose, danisman_tr, danisman_es, yonetici · password: demo123",
+        "rol": "Role", "rol_uretici": "Grower", "rol_danisman": "Agronomist", "rol_yonetici": "Admin", "beklenen_nem": "Expected moisture (%)", "onerilen": "Suggested volume (m³)",
+    },
+}
+assert METIN["tr"].keys() == METIN["en"].keys()

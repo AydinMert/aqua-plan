@@ -1,0 +1,12 @@
+tests/test_kabul.py::test_tv01_parsel_ve_veri_ice_aktarma PASSED
+tests/test_kabul.py::test_tv02_sulama_kaydi_ve_birlesik_seri PASSED
+tests/test_kabul.py::test_tv03_hacim_referans_sapma PASSED
+tests/test_kabul.py::test_tv04_takvim PASSED
+tests/test_kabul.py::test_tv05_rapor_toplami[hafta] PASSED
+tests/test_kabul.py::test_tv05_rapor_toplami[ay] PASSED
+tests/test_kabul.py::test_tv06_gecersiz_girdi PASSED
+tests/test_kabul.py::test_tv07_rol_siniri PASSED
+tests/test_kabul.py::test_tv08_panel_suresi PASSED
+  TV-08 ortalama açılış: 0.293 sn · ölçümler: [0.772, 0.18, 0.173, 0.176, 0.167]
+tests/test_kabul.py::test_tv10_dil_degisimi PASSED
+============================== 10 passed in 2.08s ==============================
