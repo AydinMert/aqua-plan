@@ -60,10 +60,17 @@ class ParselParam:
 
     @property
     def gunluk_dusus(self):
-        """Günlük nem düşüşü (% puan): ETc (mm) / kök derinliği (mm) × 100."""
-        et0 = BOLGE[self.bolge][0]
+        """Günlük nem düşüşü (% puan), bölgenin varsayılan ET0 değeriyle."""
+        return self.dusus(BOLGE[self.bolge][0])
+
+    def dusus(self, et0_mm: float) -> float:
+        """ET0 (mm) verilen bir gün için nem düşüşü (% puan): ETc (mm) / kök derinliği (mm) × 100."""
         kc = URUN[self.urun][2]
-        return et0 * kc / (self.kok_m * 1000) * 100
+        return et0_mm * kc / (self.kok_m * 1000) * 100
+
+    def artis(self, yagis_mm: float) -> float:
+        """Yağışın kök bölgesinde yarattığı nem artışı (% puan)."""
+        return yagis_mm / (self.kok_m * 1000) * 100
 
 
 def sulama_hacmi(p: ParselParam, nem: float) -> float:
@@ -74,16 +81,26 @@ def sulama_hacmi(p: ParselParam, nem: float) -> float:
     return round(acik * p.kok_m * p.alan_m2 / p.verim, 2)
 
 
-def takvim(p: ParselParam, son_nem: float, baslangic: date, gun: int = 7):
-    """7 günlük takvim. Her gün nem düşer; eşik altına düşen günde TK'ya kadar sulama önerilir."""
+def takvim(p: ParselParam, son_nem: float, baslangic: date, gun: int = 7, hava=None):
+    """7 günlük takvim.
+
+    Her satırdaki beklenen nem o günün sabahındaki değerdir: ilk gün son ölçülen nemdir
+    (bu yüzden ilk günün önerisi paneldeki "bugünkü öneri" ile aynıdır). Nem eşiğin altındaysa
+    o gün tarla kapasitesine kadar sulama önerilir. Ertesi güne geçerken günün buharlaşması
+    (hava durumu tahminindeki ET0) düşülür, yağış eklenir. Tahmin verilmezse bölgenin
+    varsayılan ET0 değeri ve 0 mm yağış kullanılır.
+    """
+    if son_nem is None:
+        raise ValueError("Takvim için en az bir nem ölçümü gerekir.")
     satirlar = []
     nem = son_nem
     for i in range(gun):
         g = baslangic + timedelta(days=i)
-        nem = nem - p.gunluk_dusus
+        h = hava[i] if hava else {"et0_mm": BOLGE[p.bolge][0], "yagis_mm": 0.0}
         hacim = sulama_hacmi(p, nem)
-        satirlar.append({"tarih": g, "beklenen_nem": round(nem, 2),
-                         "sulama": hacim > 0, "onerilen_hacim_m3": hacim})
+        satirlar.append({"tarih": g, "beklenen_nem": round(nem, 2), "sulama": hacim > 0,
+                         "onerilen_hacim_m3": hacim, "et0_mm": h["et0_mm"], "yagis_mm": h["yagis_mm"]})
         if hacim > 0:
             nem = p.tk
+        nem = min(p.tk, nem - p.dusus(h["et0_mm"]) + p.artis(h["yagis_mm"]))
     return satirlar

@@ -68,10 +68,11 @@ const PAGES = {
     });
   },
   async schedule() {
+    $("#schedule-table").replaceChildren(); $("#schedule-summary").className = "summary";
     const d = await api(`/api/parseller/${S.plot}/takvim`);
     $("#schedule-summary").textContent = `${T("son_nem")}: ${num(d.son_nem, 1)} % · ${T("esik")}: ${num(d.esik, 1)} % · ${T("tk")}: ${num(d.tk, 1)} %`;
-    table($("#schedule-table"), [[T("tarih"), "nowrap"], [T("beklenen_nem"), "num"], [T("durum")], [T("onerilen"), "num"]],
-      d.gunler.map((g) => [g.tarih, num(g.beklenen_nem), g.sulama ? badge(T("sula"), "irrigate") : badge(T("sulama_gerekmez")), num(g.onerilen_hacim_m3)]));
+    table($("#schedule-table"), [[T("tarih"), "nowrap"], [T("beklenen_nem"), "num"], [T("durum")], [T("onerilen"), "num"], [T("et0"), "num weather"], [T("yagis"), "num weather"]],
+      d.gunler.map((g) => [g.tarih, num(g.beklenen_nem), g.sulama ? badge(T("sula"), "irrigate") : badge(T("sulama_gerekmez")), num(g.onerilen_hacim_m3), num(g.et0_mm, 1), num(g.yagis_mm, 1)]));
   },
   async irrigation() {
     const f = $("#irrigation-form"); if (!f.date.value) f.date.value = new Date().toISOString().slice(0, 10);
@@ -112,6 +113,7 @@ async function loadPlots() {
 
 async function onLogin(res) {
   S.token = res.token; S.user = res.kullanici; sessionStorage.setItem("session", JSON.stringify(res));
+  if (!localStorage.getItem("lang") && S.user.dil) S.lang = S.user.dil;   // user's own language unless they picked one
   $("#login-screen").classList.add("hidden"); $("#app").classList.remove("hidden"); $("#logout").classList.remove("hidden");
   renderTexts(); await loadPlots(); await showPage(S.page);
 }
@@ -149,7 +151,9 @@ async function init() {
   });
   $("#data-form").addEventListener("submit", async (e) => {
     e.preventDefault(); const file = e.target.elements.file.files[0]; if (!file) return;
-    try { const d = await api("/api/nem/ice-aktar", { method: "POST", body: JSON.stringify({ csv: await file.text() }) });
+    try { const text = await file.text();
+          const body = file.name.toLowerCase().endsWith(".json") ? { olcumler: JSON.parse(text) } : { csv: text };
+          const d = await api("/api/nem/ice-aktar", { method: "POST", body: JSON.stringify(body) });
           showMsg($("#data-msg"), `${d.eklenen} ${T("eklendi")} · ${d.hatalar.length} ${T("hatali_satir")}`, d.hatalar.length === 0);
           table($("#data-errors"), [[T("satir"), "num"], [T("neden")]], d.hatalar.map((h) => [h.satir, h.neden])); }
     catch (err) { showMsg($("#data-msg"), err.message, false); }

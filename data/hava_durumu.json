@@ -1,0 +1,21 @@
+{
+  "_aciklama": "Örnek hava durumu servisi yanıtı (taklit bileşen). Günlük referans buharlaşma ET0 (mm) ve yağış (mm), 7 günlük tahmin.",
+  "TR-KON": [
+    {"tarih": "2026-07-01", "et0_mm": 6.4, "yagis_mm": 0.0},
+    {"tarih": "2026-07-02", "et0_mm": 6.7, "yagis_mm": 0.0},
+    {"tarih": "2026-07-03", "et0_mm": 6.9, "yagis_mm": 0.0},
+    {"tarih": "2026-07-04", "et0_mm": 5.2, "yagis_mm": 6.0},
+    {"tarih": "2026-07-05", "et0_mm": 6.1, "yagis_mm": 0.0},
+    {"tarih": "2026-07-06", "et0_mm": 6.6, "yagis_mm": 0.0},
+    {"tarih": "2026-07-07", "et0_mm": 6.8, "yagis_mm": 0.0}
+  ],
+  "ES-MUR": [
+    {"tarih": "2026-07-01", "et0_mm": 6.0, "yagis_mm": 0.0},
+    {"tarih": "2026-07-02", "et0_mm": 6.2, "yagis_mm": 0.0},
+    {"tarih": "2026-07-03", "et0_mm": 6.3, "yagis_mm": 0.0},
+    {"tarih": "2026-07-04", "et0_mm": 6.1, "yagis_mm": 0.0},
+    {"tarih": "2026-07-05", "et0_mm": 5.8, "yagis_mm": 2.0},
+    {"tarih": "2026-07-06", "et0_mm": 6.0, "yagis_mm": 0.0},
+    {"tarih": "2026-07-07", "et0_mm": 6.2, "yagis_mm": 0.0}
+  ]
+}

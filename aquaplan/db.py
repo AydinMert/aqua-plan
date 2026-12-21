@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import io
+import math
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
@@ -103,7 +104,7 @@ def parsel_ekle(con, sahip_id, ad, alan_m2, urun, toprak, bolge):
         alan_m2 = float(alan_m2)
     except (TypeError, ValueError):
         raise GirdiHatasi("Alan sayı olmalıdır.")
-    if alan_m2 <= 0:
+    if not math.isfinite(alan_m2) or alan_m2 <= 0:
         raise GirdiHatasi("Alan 0'dan büyük olmalıdır.")
     if urun not in URUN or toprak not in TOPRAK or bolge not in BOLGE:
         raise GirdiHatasi("Ürün, toprak tipi veya bölge listede yok.")
@@ -144,32 +145,47 @@ def parametre(p: dict) -> ParselParam:
 
 # ---------- FG-02 ----------
 def nem_ice_aktar(con, csv_metni: str, izinli_parseller=None):
-    """CSV: parsel,zaman,nem_yuzde[,kaynak]. Hatalı satırlar atlanır ve raporlanır."""
-    eklenen, hatalar = 0, []
+    """CSV: parsel,zaman,nem_yuzde[,kaynak]. Hatalı satırlar atlanır ve raporlanır (satır no = dosyadaki satır)."""
     okur = csv.DictReader(io.StringIO(csv_metni))
     eksik = {"parsel", "zaman", "nem_yuzde"} - set(okur.fieldnames or [])
     if eksik:
         raise GirdiHatasi("CSV başlığında eksik sütun: " + ", ".join(sorted(eksik)))
-    for i, r in enumerate(okur, start=2):
-        pid = parsel_id(con, (r.get("parsel") or "").strip())
+    return _olcumleri_aktar(con, enumerate(okur, start=2), izinli_parseller, "csv")
+
+
+def nem_ice_aktar_json(con, olcumler, izinli_parseller=None):
+    """JSON: [{"parsel", "zaman", "nem_yuzde"[, "kaynak"]}, ...]. Hatalı kayıtlar atlanır ve raporlanır (kayıt no 1'den)."""
+    if not isinstance(olcumler, list):
+        raise GirdiHatasi("JSON verisi ölçüm listesi olmalıdır.")
+    satirlar = ((i, r if isinstance(r, dict) else {}) for i, r in enumerate(olcumler, start=1))
+    return _olcumleri_aktar(con, satirlar, izinli_parseller, "json")
+
+
+def _olcumleri_aktar(con, satirlar, izinli_parseller, varsayilan_kaynak):
+    eklenen, hatalar = 0, []
+    for i, r in satirlar:
+        pid = parsel_id(con, str(r.get("parsel") or "").strip())
         if not pid or (izinli_parseller is not None and pid not in izinli_parseller):
             hatalar.append((i, "Bilinmeyen veya yetkisiz parsel"))
             continue
         try:
-            zaman = datetime.fromisoformat(r["zaman"]).isoformat(timespec="minutes")
-        except (TypeError, ValueError):
+            zaman = datetime.fromisoformat(str(r["zaman"])).isoformat(timespec="minutes")
+        except (KeyError, TypeError, ValueError):
             hatalar.append((i, "Geçersiz zaman"))
             continue
         try:
             nem = float(r["nem_yuzde"])
-        except (TypeError, ValueError):
+        except (KeyError, TypeError, ValueError):
             hatalar.append((i, "Nem değeri eksik veya sayı değil"))
             continue
         if not 0 <= nem <= 100:
             hatalar.append((i, "Nem 0–100 aralığında olmalı"))
             continue
+        if con.execute("SELECT 1 FROM nem_olcumu WHERE parsel_id=? AND zaman=?", (pid, zaman)).fetchone():
+            hatalar.append((i, "Bu parsel ve zaman için ölçüm zaten var"))
+            continue
         con.execute("INSERT INTO nem_olcumu (parsel_id,zaman,nem_yuzde,kaynak) VALUES (?,?,?,?)",
-                    (pid, zaman, nem, r.get("kaynak") or "csv"))
+                    (pid, zaman, nem, r.get("kaynak") or varsayilan_kaynak))
         eklenen += 1
     con.commit()
     return eklenen, hatalar
@@ -197,7 +213,7 @@ def sulama_ekle(con, kullanici, pid, tarih: date, sure_dk, hacim_m3, bugun: date
         sure_dk, hacim_m3 = int(sure_dk), float(hacim_m3)
     except (TypeError, ValueError):
         raise GirdiHatasi("Süre ve hacim sayı olmalıdır.")
-    if hacim_m3 < 0 or sure_dk < 0:
+    if not math.isfinite(hacim_m3) or hacim_m3 < 0 or sure_dk < 0:
         raise GirdiHatasi("Süre ve hacim negatif olamaz.")
     cur = con.execute("INSERT INTO sulama_kaydi (parsel_id,tarih,sure_dk,hacim_m3) VALUES (?,?,?,?)",
                       (pid, tarih.isoformat(), sure_dk, hacim_m3))

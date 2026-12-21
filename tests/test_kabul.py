@@ -39,6 +39,14 @@ def test_tv01_parsel_ve_veri_ice_aktarma(con):
               "Konya-4 Arpa,2026-07-01T03:00,140\n")
     eklenen, hatalar = db.nem_ice_aktar(con, hatali, {pid})
     assert eklenen == 1 and [h[0] for h in hatalar] == [3, 4, 5, 6]
+    # aynı dosya tekrar yüklenirse ölçüm çiftlenmez
+    eklenen, hatalar = db.nem_ice_aktar(con, hatali, {pid})
+    assert eklenen == 0 and [h[0] for h in hatalar] == [2, 3, 4, 5, 6]
+    # JSON biçimi (sensör ağ geçidi): geçerli kayıt eklenir, hatalı kayıt raporlanır
+    eklenen, hatalar = db.nem_ice_aktar_json(con, [
+        {"parsel": "Konya-4 Arpa", "zaman": "2026-07-01T04:00", "nem_yuzde": 24.8, "kaynak": "sensör"},
+        {"parsel": "Konya-4 Arpa", "zaman": "2026-07-01T05:00", "nem_yuzde": "yok"}], {pid})
+    assert eklenen == 1 and [h[0] for h in hatalar] == [2]
 
 
 # TV-02 · FG-03, FG-06: sulama kaydı ve birleşik grafik (aynı zaman ekseni)
@@ -78,8 +86,16 @@ def test_tv04_takvim(con):
         assert len(t) == 7
         for g in t:
             assert g["sulama"] == (g["beklenen_nem"] < prm.esik)
+        # takvimin ilk günü paneldeki "bugünkü öneri" ile aynıdır
+        assert t[0]["onerilen_hacim_m3"] == sulama_hacmi(prm, son)
     marul = db.parametre(db.parsel(con, yon, db.parsel_id(con, "Murcia-1 Marul")))
     assert any(g["sulama"] for g in takvim(marul, marul.esik + 0.5, date(2026, 7, 1)))
+    # hava durumu (örnek servis): yağışlı gün ertesi günün nemini artırır
+    bugday = db.parametre(db.parsel(con, yon, db.parsel_id(con, "Konya-1 Buğday")))
+    kuru = [{"et0_mm": 6.5, "yagis_mm": 0.0}] * 7
+    yagisli = [{"et0_mm": 6.5, "yagis_mm": 0.0}, {"et0_mm": 6.5, "yagis_mm": 10.0}] + kuru[2:]
+    assert (takvim(bugday, 25, date(2026, 7, 1), hava=yagisli)[2]["beklenen_nem"]
+            > takvim(bugday, 25, date(2026, 7, 1), hava=kuru)[2]["beklenen_nem"])
 
 
 # TV-05 · FG-07: rapor toplamı = kayıt toplamı
@@ -138,6 +154,10 @@ def test_tv07_api_403(istemci):
     r = istemci.post("/api/parseller", headers=h, json={"ad": "X", "alan_m2": 1, "urun": "marul",
                                                        "toprak": "kumlu", "bolge": "ES-MUR"})
     assert r.status_code == 403
+    # danışman atanmadığı parsele JSON ile de veri yükleyemez
+    r = istemci.post("/api/nem/ice-aktar", headers=h, json={"olcumler": [
+        {"parsel": "Murcia-3 Limon", "zaman": "2026-07-01T00:00", "nem_yuzde": 30}]})
+    assert r.status_code == 200 and r.json()["eklenen"] == 0
 
 
 # TV-06 (API) · geçersiz girdi HTTP 422 döner
@@ -148,6 +168,15 @@ def test_tv06_api_422(istemci):
     r = istemci.post("/api/parseller", headers=h, json={"ad": "Y", "alan_m2": 0, "urun": "buğday",
                                                        "toprak": "tınlı", "bolge": "TR-KON"})
     assert r.status_code == 422
+    # ölçümü olmayan yeni parselde takvim istenirse anlaşılır hata (422), sunucu hatası değil
+    r = istemci.post("/api/parseller", headers=h, json={"ad": "Konya-5 Boş", "alan_m2": 1000, "urun": "buğday",
+                                                       "toprak": "tınlı", "bolge": "TR-KON"})
+    assert r.status_code == 201
+    r = istemci.get(f"/api/parseller/{r.json()['id']}/takvim", headers=h)
+    assert r.status_code == 422 and "nem" in r.json()["hata"]
+    # takvim hava durumu örnek servisinin tahminini kullanır
+    r = istemci.get("/api/parseller/1/takvim", headers=h)
+    assert r.status_code == 200 and [g["yagis_mm"] for g in r.json()["gunler"]][3] == 6.0
 
 
 # TV-08 · KG-01: panel açılışı (sayfa + panel verisi), 5 ölçüm ortalaması ≤ 2 sn

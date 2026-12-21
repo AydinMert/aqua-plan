@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from aquaplan import db
+from aquaplan import db, hava
 from aquaplan.dil import METIN
 from aquaplan.hesap import BOLGE, TOPRAK, URUN, sulama_hacmi, takvim
 
@@ -103,7 +103,10 @@ def panel(pid: int, k=Depends(aktif_kullanici)):
 def takvim_al(pid: int, k=Depends(aktif_kullanici)):
     prm = db.parametre(db.parsel(con, k, pid))
     _, son = db.son_nem(con, pid)
-    satirlar = takvim(prm, son, DEMO_BUGUN)
+    if son is None:
+        raise db.GirdiHatasi("Bu parselde henüz nem ölçümü yok; önce nem verisi içe aktarın.")
+    tahmin = hava.tahmin(prm.bolge, DEMO_BUGUN)
+    satirlar = takvim(prm, son, DEMO_BUGUN, hava=tahmin)
     with kilit:
         db.onerileri_kaydet(con, pid, satirlar)
     return {"esik": prm.esik, "tk": prm.tk, "son_nem": son,
@@ -143,16 +146,30 @@ def rapor_csv(pid: int, donem: str = "hafta", k=Depends(aktif_kullanici)):
 
 
 # ---------- FG-02 ----------
-class CsvGovde(BaseModel):
-    csv: str
+class IceAktarGovde(BaseModel):
+    csv: str | None = None            # CSV metni (parsel,zaman,nem_yuzde[,kaynak])
+    olcumler: list | None = None      # veya JSON ölçüm listesi [{parsel, zaman, nem_yuzde[, kaynak]}]
 
 
 @app.post("/api/nem/ice-aktar")
-def nem_ice_aktar(g: CsvGovde, k=Depends(aktif_kullanici)):
+def nem_ice_aktar(g: IceAktarGovde, k=Depends(aktif_kullanici)):
+    if (g.csv is None) == (g.olcumler is None):
+        raise db.GirdiHatasi("Gövdede 'csv' veya 'olcumler' alanlarından yalnızca biri olmalıdır.")
     izinli = {p["id"] for p in db.gorunen_parseller(con, k)}
     with kilit:
-        eklenen, hatalar = db.nem_ice_aktar(con, g.csv, izinli)
+        if g.csv is not None:
+            eklenen, hatalar = db.nem_ice_aktar(con, g.csv, izinli)
+        else:
+            eklenen, hatalar = db.nem_ice_aktar_json(con, g.olcumler, izinli)
     return {"eklenen": eklenen, "hatalar": [{"satir": s, "neden": n} for s, n in hatalar]}
+
+
+# ---------- Hava durumu (örnek servis, taklit bileşen) ----------
+@app.get("/api/hava/{bolge}")
+def hava_tahmini(bolge: str, k=Depends(aktif_kullanici)):
+    if bolge not in BOLGE:
+        raise HTTPException(404, "Bölge bulunamadı.")
+    return hava.tahmin(bolge, DEMO_BUGUN)
 
 
 # ---------- Web arayüzü ----------
