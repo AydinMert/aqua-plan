@@ -5,6 +5,8 @@ sulama veya yağmurla yükselir. Yalnızca yağmur günleri ve küçük ölçüm
 rastgeledir. Sabit tohum (seed=42) sayesinde her çalıştırmada aynı veri çıkar.
 """
 import csv
+import json
+import sys
 import math
 import random
 from datetime import datetime, timedelta
@@ -57,7 +59,8 @@ def uret(baslangic=datetime(2026, 6, 1), gun=30, seed=42):
     return olcumler, sulamalar
 
 
-def yaz(klasor: Path):
+def yaz(klasor: Path, json_da=False):
+    """CSV yazar; json_da=True ise nem ölçümlerini ağ geçidi biçiminde JSON olarak da yazar."""
     klasor.mkdir(parents=True, exist_ok=True)
     olcumler, sulamalar = uret()
     for dosya, satirlar in (("nem_olcumleri.csv", olcumler), ("sulama_kayitlari.csv", sulamalar)):
@@ -65,8 +68,12 @@ def yaz(klasor: Path):
             w = csv.DictWriter(f, fieldnames=list(satirlar[0]))
             w.writeheader()
             w.writerows(satirlar)
+    if json_da:
+        with open(klasor / "nem_olcumleri.json", "w", encoding="utf-8") as f:
+            json.dump(olcumler, f, ensure_ascii=False)
     return len(olcumler), len(sulamalar)
 
 
 if __name__ == "__main__":
-    print(yaz(Path(__file__).resolve().parent.parent / "data"))
+    # python -m aquaplan.simulasyon [--json]
+    print(yaz(Path(__file__).resolve().parent.parent / "data", json_da="--json" in sys.argv[1:]))
